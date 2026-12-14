@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>求人検索｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span><a href="#">English</a><a href="#">ログイン</a></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="results-layout">
+    <aside class="sidebar">
+      <h3>検索条件</h3>
+      <form id="filter-form">
+        <div class="filter-group">
+          <label>キーワード</label>
+          <input name="q" id="f-q" placeholder="職種・業種など">
+        </div>
+        <div class="filter-group">
+          <label>勤務地</label>
+          <select name="location" id="f-loc">
+            <option value="">すべて</option>
+            <option>北海道</option><option>宮城県</option><option>東京都</option>
+            <option>神奈川県</option><option>愛知県</option><option>大阪府</option>
+            <option>福岡県</option><option>沖縄県</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label>雇用形態</label>
+          <select name="employment_type" id="f-emp">
+            <option value="">指定なし</option>
+            <option>正社員</option>
+            <option>契約社員</option>
+            <option>パート・アルバイト</option>
+          </select>
+        </div>
+        <button class="btn btn-secondary" style="width:100%;" type="submit">この条件で絞り込む</button>
+      </form>
+      <div class="notice-info" style="margin-top:16px;">
+        <strong>ヒント：</strong> キーワードなしで検索すると、全国の求人を一覧表示します。
+      </div>
+    </aside>
+    <section>
+      <div class="results-head">
+        <div class="results-count" id="result-count">検索中…</div>
+        <div class="results-timing" id="result-timing"></div>
+      </div>
+      <div id="results"><div style="padding:24px;text-align:center;"><span class="spinner"></span> 読み込み中…</div></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">利用規約</a>　<a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  document.getElementById('f-q').value = params.get('q') || '';
+  document.getElementById('f-loc').value = params.get('location') || '';
+  document.getElementById('f-emp').value = params.get('employment_type') || '';
+
+  async function runSearch() {
+    const results = document.getElementById('results');
+    const count = document.getElementById('result-count');
+    const timing = document.getElementById('result-timing');
+    results.innerHTML = '<div style="padding:24px;text-align:center;"><span class="spinner"></span> 検索中…</div>';
+    count.textContent = '検索中…'; timing.textContent = '';
+    const started = performance.now();
+    const qs = new URLSearchParams();
+    ['q','location','employment_type'].forEach(k => {
+      const v = params.get(k); if (v) qs.set(k, v);
+    });
+    try {
+      const resp = await fetch('/api/jobs/search?' + qs.toString());
+      if (!resp.ok) throw new Error('status ' + resp.status);
+      const data = await resp.json();
+      const ms = Math.round(performance.now() - started);
+      count.textContent = `検索結果：${data.total}件`;
+      timing.textContent = `応答時間 ${ms}ms`;
+      results.innerHTML = '';
+      if (data.jobs.length === 0) {
+        results.innerHTML = '<div class="notice-info">該当する求人が見つかりませんでした。</div>';
+        return;
+      }
+      data.jobs.forEach(j => {
+        const div = document.createElement('div');
+        div.className = 'job-card';
+        div.innerHTML = `
+          <div class="title"><a href="/job.html?id=${j.id}">${j.title}</a> ${j.is_new ? '<span class="badge new">NEW</span>' : ''}</div>
+          <div class="company">${j.company_name}</div>
+          <div class="meta">
+            <span class="badge">${j.employment_type}</span>
+            <span>📍 ${j.location}</span>
+            <span class="sep">｜</span>
+            <span class="salary">${ShigotoLink.formatYen(j.salary_min)}〜${j.salary_max ? ShigotoLink.formatYen(j.salary_max) : ''}</span>
+          </div>
+          <div class="actions">
+            <a href="/job.html?id=${j.id}" class="btn btn-outline" style="padding:6px 14px;">詳細を見る</a>
+          </div>
+        `;
+        results.appendChild(div);
+      });
+    } catch (e) {
+      count.textContent = '検索に失敗しました';
+      results.innerHTML = '<div class="notice-error">検索中にエラーが発生しました。しばらく経ってから再度お試しください。</div>';
+    }
+  }
+
+  document.getElementById('filter-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const qs = new URLSearchParams();
+    for (const [k, v] of fd.entries()) if (v) qs.set(k, v);
+    location.search = qs.toString();
+  });
+
+  runSearch();
+</script>
+</body>
+</html>

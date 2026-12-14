@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雇用保険照会｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span><a href="#">English</a><a href="#">ログイン</a></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <section class="block">
+    <h2 class="section-title">雇用保険 受給状況照会</h2>
+    <p style="color:var(--muted);font-size:13px;">被保険者番号を入力すると、現在の受給状況・給付実績を確認できます。<br>例：<code>EI-0001</code> 〜 <code>EI-0020</code></p>
+    <form class="insurance-form" id="form">
+      <input id="emp_id" placeholder="被保険者番号 (例: EI-0005)" value="EI-0005">
+      <button class="btn btn-primary">照会する</button>
+    </form>
+    <div id="result" style="margin-top:16px;"></div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  document.getElementById('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('emp_id').value.trim();
+    const result = document.getElementById('result');
+    result.innerHTML = '<div><span class="spinner"></span> 照会中…</div>';
+    try {
+      const r = await fetch('/api/insurance/status?employee_id=' + encodeURIComponent(id));
+      if (!r.ok) throw new Error(r.status);
+      const d = await r.json();
+      result.innerHTML = `
+        <div class="detail-head">
+          <div class="company">被保険者番号 ${d.employee_id}</div>
+          <h1 style="font-size:18px;">${d.full_name} 様</h1>
+          <div class="detail-grid">
+            <div class="kv"><div class="k">現在の状況</div><div class="v">${d.status}</div></div>
+            <div class="kv"><div class="k">基本手当日額</div><div class="v salary">${ShigotoLink.formatYen(d.daily_benefit)}</div></div>
+            <div class="kv"><div class="k">残日数</div><div class="v">${d.remaining_days} 日</div></div>
+            <div class="kv"><div class="k">次回認定日</div><div class="v">${d.next_review_date}</div></div>
+          </div>
+        </div>`;
+    } catch (e) {
+      result.innerHTML = '<div class="notice-error">該当する情報が見つかりませんでした。番号をご確認ください。</div>';
+    }
+  });
+</script>
+</body>
+</html>

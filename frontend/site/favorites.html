@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>お気に入り｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span><a href="#">English</a><a href="#">ログイン</a></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <section class="block">
+    <div class="fav-controls">
+      <h2 class="section-title" style="margin:0;">お気に入りの求人</h2>
+      <div>
+        <button id="bulk-apply" class="btn btn-primary">まとめて応募する</button>
+        <button id="clear-all" class="btn btn-outline">すべてクリア</button>
+      </div>
+    </div>
+    <ul id="fav-list" class="job-list"><li>読み込み中…</li></ul>
+    <div id="bulk-result" style="margin-top:12px;"></div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  function render() {
+    const favs = ShigotoLink.getFavorites();
+    const ul = document.getElementById('fav-list');
+    if (favs.length === 0) {
+      ul.innerHTML = '<li><div class="notice-info">お気に入りはまだ登録されていません。<a href="/search.html">求人を検索する</a></div></li>';
+      return;
+    }
+    ul.innerHTML = '';
+    favs.forEach(f => {
+      const m = f.meta || {};
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div>
+          <a href="/job.html?id=${f.id}" class="job-title">${m.title || '（タイトル未取得）'}</a>
+          <div class="job-meta">${m.company_name || ''}<span class="sep">｜</span>${m.location || ''}</div>
+        </div>
+        <button class="btn btn-outline" data-id="${f.id}" style="padding:6px 14px;">削除</button>
+      `;
+      ul.appendChild(li);
+    });
+    ul.querySelectorAll('button[data-id]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        ShigotoLink.toggleFavorite(btn.getAttribute('data-id'));
+        render();
+      });
+    });
+  }
+
+  // --- [SEEDED FRONTEND ERROR] -----------------------------------------
+  // Bulk-apply builds an application summary from each favorite. The code
+  // below reads `f.title` and `f.company` from each favorite, but the
+  // current storage schema (see common.js, FAV_KEY v1) stores those fields
+  // under `f.meta.title` / `f.meta.company_name`. This is a classic
+  // refactor-left-behind bug: TypeError: Cannot read properties of
+  // undefined. Trigger: visit any job detail, click 「☆ お気に入りに追加」,
+  // then visit /favorites.html and click 「まとめて応募する」.
+  document.getElementById('bulk-apply').addEventListener('click', () => {
+    const favs = ShigotoLink.getFavorites();
+    if (favs.length === 0) {
+      alert('お気に入りがありません。');
+      return;
+    }
+    const result = document.getElementById('bulk-result');
+    result.innerHTML = '';
+    // BUG (deliberate): uses old schema `f.title` instead of `f.meta.title`.
+    const lines = favs.map(f => `・${f.title.toUpperCase()}（${f.company}）`);
+    result.innerHTML = '<div class="notice-ok"><strong>以下の求人に応募を送信しました：</strong><br>' + lines.join('<br>') + '</div>';
+  });
+
+  document.getElementById('clear-all').addEventListener('click', () => {
+    if (confirm('すべてのお気に入りを削除しますか？')) {
+      ShigotoLink.saveFavorites([]);
+      document.getElementById('bulk-result').innerHTML = '';
+      render();
+    }
+  });
+
+  render();
+</script>
+</body>
+</html>

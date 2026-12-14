@@ -1,0 +1,82 @@
+# しごとリンク — demo stack
+# frontend -> gateway -> {job-service, insurance-service} -> postgres
+services:
+  frontend:
+    build: ./frontend
+    container_name: shigoto-frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+  gateway:
+    build: ./backend/gateway
+    container_name: shigoto-gateway
+    environment:
+      - JOB_SERVICE_URL=http://job-service:8001
+      - INSURANCE_SERVICE_URL=http://insurance-service:8002
+      - DD_SERVICE=gateway
+      - DD_ENV=demo
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      job-service:
+        condition: service_healthy
+      insurance-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  job-service:
+    build: ./backend/job-service
+    container_name: shigoto-job-service
+    environment:
+      - DATABASE_URL=postgresql://demo:demo@db:5432/demo
+      - DD_SERVICE=job-service
+      - DD_ENV=demo
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  insurance-service:
+    build: ./backend/insurance-service
+    container_name: shigoto-insurance-service
+    environment:
+      - DATABASE_URL=postgresql://demo:demo@db:5432/demo
+      - DD_SERVICE=insurance-service
+      - DD_ENV=demo
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    container_name: shigoto-db
+    environment:
+      - POSTGRES_USER=demo
+      - POSTGRES_PASSWORD=demo
+      - POSTGRES_DB=demo
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped

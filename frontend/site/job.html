@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>求人詳細｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span><a href="#">English</a><a href="#">ログイン</a></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <div id="job-detail"><div style="padding:30px;text-align:center;"><span class="spinner"></span> 読み込み中…</div></div>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  const jobId = new URLSearchParams(location.search).get('id');
+  async function load() {
+    const container = document.getElementById('job-detail');
+    try {
+      const resp = await fetch('/api/jobs/' + jobId);
+      if (!resp.ok) {
+        const t = await resp.text().catch(()=>'');
+        container.innerHTML = `
+          <div class="notice-error">
+            <strong>この求人情報の取得に失敗しました。(HTTP ${resp.status})</strong><br>
+            時間をおいて再度お試しください。問題が解消しない場合は窓口までお問い合わせください。
+          </div>
+          <div style="margin-top:12px;"><a href="/search.html" class="btn btn-outline">求人検索に戻る</a></div>
+        `;
+        return;
+      }
+      const j = await resp.json();
+      const isFav = ShigotoLink.isFavorite(j.id);
+      container.innerHTML = `
+        <div class="detail-head">
+          <div class="company">${j.company_name}</div>
+          <h1>${j.title}</h1>
+          <div>
+            <span class="badge">${j.employment_type}</span>
+            <span class="badge">📍 ${j.location}</span>
+            ${j.is_new ? '<span class="badge new">NEW</span>' : ''}
+          </div>
+          <div class="detail-grid">
+            <div class="kv"><div class="k">給与</div><div class="v salary">${ShigotoLink.formatYen(j.salary_min)}〜${j.salary_max ? ShigotoLink.formatYen(j.salary_max) : ''}（年収）</div></div>
+            <div class="kv"><div class="k">就業時間</div><div class="v">${j.work_hours || '09:00〜18:00'}</div></div>
+            <div class="kv"><div class="k">休日</div><div class="v">${j.holidays || '土日祝、年末年始'}</div></div>
+            <div class="kv"><div class="k">加入保険</div><div class="v">${j.benefits || '雇用・労災・健康・厚生年金'}</div></div>
+          </div>
+          <div style="margin-top:16px;display:flex;gap:8px;">
+            <button class="btn btn-primary" id="apply-btn">この求人に応募する</button>
+            <button class="btn btn-outline" id="fav-btn">${isFav ? '★ お気に入り登録済み' : '☆ お気に入りに追加'}</button>
+            <a href="/search.html" class="btn btn-outline">検索結果に戻る</a>
+          </div>
+        </div>
+
+        <div class="detail-body">
+          <h2>仕事内容</h2>
+          <p>${j.description || '詳細な仕事内容については面接時にご説明いたします。'}</p>
+          <h2>応募要件</h2>
+          <p>${j.requirements || '経験不問。意欲のある方を歓迎します。'}</p>
+          <h2>企業情報</h2>
+          <div class="detail-grid">
+            <div class="kv"><div class="k">所在地</div><div class="v">${j.company_address || '—'}</div></div>
+            <div class="kv"><div class="k">従業員数</div><div class="v">${j.company_size ? j.company_size + '名' : '—'}</div></div>
+          </div>
+        </div>
+      `;
+      document.getElementById('apply-btn').addEventListener('click', async () => {
+        const btn = document.getElementById('apply-btn');
+        btn.disabled = true; btn.textContent = '送信中…';
+        try {
+          const r = await fetch('/api/jobs/' + j.id + '/apply', {method:'POST'});
+          const d = await r.json();
+          alert(d.message || '応募を受け付けました。');
+        } catch (e) { alert('送信に失敗しました'); }
+        btn.disabled = false; btn.textContent = 'この求人に応募する';
+      });
+      document.getElementById('fav-btn').addEventListener('click', () => {
+        const added = ShigotoLink.toggleFavorite(j.id, {
+          title: j.title, company_name: j.company_name, location: j.location
+        });
+        document.getElementById('fav-btn').textContent = added ? '★ お気に入り登録済み' : '☆ お気に入りに追加';
+      });
+    } catch (e) {
+      container.innerHTML = '<div class="notice-error">通信エラーが発生しました。</div>';
+    }
+  }
+  if (!jobId) {
+    document.getElementById('job-detail').innerHTML = '<div class="notice-error">求人IDが指定されていません。</div>';
+  } else {
+    load();
+  }
+</script>
+</body>
+</html>
