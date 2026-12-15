@@ -15,7 +15,7 @@ window.DD_RUM.onReady(function () {
     applicationId: '9f2055ba-bf0f-4f22-9c11-e225eda8c618',
     site: 'datadoghq.com',
     service: 'frontend',
-    env: 'demo',
+    env: 'hellowork',
     version: '0.1.0',
     sessionSampleRate: 100,
     sessionReplaySampleRate: 100,

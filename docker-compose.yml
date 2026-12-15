@@ -12,7 +12,7 @@ services:
       - "${FRONTEND_PORT:-8080}:80"
     labels:
       com.datadoghq.tags.service: "frontend"
-      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.env: "hellowork"
       com.datadoghq.tags.version: "0.1.0"
     depends_on:
       gateway:
@@ -31,7 +31,7 @@ services:
       - INSURANCE_SERVICE_URL=http://insurance-service:8002
       # --- Datadog APM / ASM / Code Security (IAST) ---
       - DD_SERVICE=gateway
-      - DD_ENV=demo
+      - DD_ENV=hellowork
       - DD_VERSION=0.1.0
       - DD_AGENT_HOST=datadog-agent
       - DD_TRACE_AGENT_PORT=8126
@@ -44,7 +44,7 @@ services:
       - DD_TRACE_SAMPLE_RATE=1.0
     labels:
       com.datadoghq.tags.service: "gateway"
-      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.env: "hellowork"
       com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
@@ -69,7 +69,7 @@ services:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
       # --- Datadog APM / ASM / IAST + DBM trace propagation ---
       - DD_SERVICE=job-service
-      - DD_ENV=demo
+      - DD_ENV=hellowork
       - DD_VERSION=0.1.0
       - DD_AGENT_HOST=datadog-agent
       - DD_TRACE_AGENT_PORT=8126
@@ -83,7 +83,7 @@ services:
       - DD_TRACE_SAMPLE_RATE=1.0
     labels:
       com.datadoghq.tags.service: "job-service"
-      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.env: "hellowork"
       com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/health', timeout=3)"]
@@ -105,7 +105,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
       - DD_SERVICE=insurance-service
-      - DD_ENV=demo
+      - DD_ENV=hellowork
       - DD_VERSION=0.1.0
       - DD_AGENT_HOST=datadog-agent
       - DD_TRACE_AGENT_PORT=8126
@@ -119,7 +119,7 @@ services:
       - DD_TRACE_SAMPLE_RATE=1.0
     labels:
       com.datadoghq.tags.service: "insurance-service"
-      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.env: "hellowork"
       com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/health', timeout=3)"]
@@ -147,7 +147,7 @@ services:
       - POSTGRES_DB=demo
     labels:
       com.datadoghq.tags.service: "postgres"
-      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.env: "hellowork"
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -190,8 +190,8 @@ services:
       - DD_API_KEY=${DD_API_KEY}
       - DD_SITE=datadoghq.com
       - DD_HOSTNAME=hello-works-ec2
-      - DD_TAGS=env:demo team:bryant customer:hello-works app:shigoto-link
-      - DD_ENV=demo
+      - DD_TAGS=env:hellowork team:bryant customer:hello-works app:shigoto-link
+      - DD_ENV=hellowork
       # Autodiscovery via docker labels
       - DD_CONTAINER_EXCLUDE=name:datadog-agent
       - DD_CONTAINER_EXCLUDE_LOGS=name:datadog-agent

@@ -11,7 +11,7 @@ instances:
     reported_hostname: shigoto-db
     tags:
       - service:postgres
-      - env:demo
+      - env:hellowork
       - app:shigoto-link
     collect_schemas:
       enabled: true
