@@ -29,6 +29,13 @@ def get_connection():
 
 
 def _trace_ids():
+    try:
+        from ddtrace import tracer
+        ctx = tracer.current_trace_context()
+        if ctx:
+            return str(ctx.trace_id), str(ctx.span_id)
+    except Exception:
+        pass
     return "0", "0"
 
 

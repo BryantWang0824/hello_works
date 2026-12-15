@@ -22,6 +22,17 @@ def get_connection():
     return psycopg.connect(DATABASE_URL)
 
 
+def _trace_ids():
+    try:
+        from ddtrace import tracer
+        ctx = tracer.current_trace_context()
+        if ctx:
+            return str(ctx.trace_id), str(ctx.span_id)
+    except Exception:
+        pass
+    return "0", "0"
+
+
 class JSONFormatter(logging.Formatter):
     def format(self, record):
         payload = {
@@ -32,8 +43,8 @@ class JSONFormatter(logging.Formatter):
             "dd.service": os.environ.get("DD_SERVICE", "insurance-service"),
             "dd.env": os.environ.get("DD_ENV", "demo"),
             "dd.version": os.environ.get("DD_VERSION", "0.1.0"),
-            "dd.trace_id": "0",
-            "dd.span_id": "0",
+            "dd.trace_id": _trace_ids()[0],
+            "dd.span_id": _trace_ids()[1],
         }
         payload.update(getattr(record, "extra_fields", {}))
         return json.dumps(payload, ensure_ascii=False)
