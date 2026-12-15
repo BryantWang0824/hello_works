@@ -1,0 +1,23 @@
+## Datadog Agent — Postgres integration + Database Monitoring (DBM)
+## Mounted into agent at /etc/datadog-agent/conf.d/postgres.d/conf.yaml
+init_config:
+
+instances:
+  - dbm: true
+    host: db
+    port: 5432
+    username: datadog
+    password: datadog
+    reported_hostname: shigoto-db
+    tags:
+      - service:postgres
+      - env:demo
+      - app:shigoto-link
+    collect_schemas:
+      enabled: true
+    query_samples:
+      enabled: true
+    query_activity:
+      enabled: true
+    query_metrics:
+      enabled: true

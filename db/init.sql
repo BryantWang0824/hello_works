@@ -545,3 +545,38 @@ INSERT INTO insurance_records VALUES ('EI-0017', '清水 翔', '受給中', 7829
 INSERT INTO insurance_records VALUES ('EI-0018', '橋本 奈々', '受給完了', 7966, 90, TO_DATE('2026-12-' || LPAD((((18*3)%28)+1)::text, 2, '0'), 'YYYY-MM-DD'));
 INSERT INTO insurance_records VALUES ('EI-0019', '斎藤 浩二', '初回認定前', 8103, 85, TO_DATE('2026-12-' || LPAD((((19*3)%28)+1)::text, 2, '0'), 'YYYY-MM-DD'));
 INSERT INTO insurance_records VALUES ('EI-0020', '岡田 千尋', '受給中', 8240, 80, TO_DATE('2026-12-' || LPAD((((20*3)%28)+1)::text, 2, '0'), 'YYYY-MM-DD'));
+
+-- ===========================================================
+-- Datadog DBM — user + pg_stat_statements + explain function
+-- ===========================================================
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+
+-- Dedicated low-privilege user for the Datadog Agent's postgres check.
+CREATE USER datadog WITH PASSWORD 'datadog';
+GRANT pg_monitor TO datadog;
+GRANT SELECT ON pg_stat_database TO datadog;
+
+CREATE SCHEMA IF NOT EXISTS datadog;
+GRANT USAGE ON SCHEMA datadog TO datadog;
+GRANT USAGE ON SCHEMA public  TO datadog;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO datadog;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO datadog;
+
+CREATE OR REPLACE FUNCTION datadog.explain_statement(
+    l_query     TEXT,
+    OUT explain JSON
+) RETURNS SETOF JSON AS
+$$
+DECLARE
+    curs REFCURSOR;
+    plan JSON;
+BEGIN
+    OPEN curs FOR EXECUTE pg_catalog.concat('EXPLAIN (FORMAT JSON) ', l_query);
+    FETCH curs INTO plan;
+    CLOSE curs;
+    RETURN QUERY SELECT plan;
+END;
+$$
+LANGUAGE 'plpgsql'
+RETURNS NULL ON NULL INPUT
+SECURITY DEFINER;

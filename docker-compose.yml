@@ -1,11 +1,19 @@
 # しごとリンク — demo stack
 # frontend -> gateway -> {job-service, insurance-service} -> postgres
+# + datadog-agent sidecar (Process / Logs / NPM / Cloud Security Enterprise / APM / DBM)
+#
+# Required env (set in .env or shell):
+#   DD_API_KEY=xxxx    # Sandbox org API key
 services:
   frontend:
     build: ./frontend
     container_name: shigoto-frontend
     ports:
       - "${FRONTEND_PORT:-8080}:80"
+    labels:
+      com.datadoghq.tags.service: "frontend"
+      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.version: "0.1.0"
     depends_on:
       gateway:
         condition: service_healthy
@@ -17,8 +25,23 @@ services:
     environment:
       - JOB_SERVICE_URL=http://job-service:8001
       - INSURANCE_SERVICE_URL=http://insurance-service:8002
+      # --- Datadog APM / ASM / Code Security (IAST) ---
       - DD_SERVICE=gateway
       - DD_ENV=demo
+      - DD_VERSION=0.1.0
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_TRACE_ENABLED=true
+      - DD_LOGS_INJECTION=true
+      - DD_PROFILING_ENABLED=true
+      - DD_APPSEC_ENABLED=true
+      - DD_APPSEC_RASP_ENABLED=true
+      - DD_IAST_ENABLED=true
+      - DD_TRACE_SAMPLE_RATE=1.0
+    labels:
+      com.datadoghq.tags.service: "gateway"
+      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 5s
@@ -36,8 +59,24 @@ services:
     container_name: shigoto-job-service
     environment:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
+      # --- Datadog APM / ASM / IAST + DBM trace propagation ---
       - DD_SERVICE=job-service
       - DD_ENV=demo
+      - DD_VERSION=0.1.0
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_TRACE_ENABLED=true
+      - DD_LOGS_INJECTION=true
+      - DD_PROFILING_ENABLED=true
+      - DD_APPSEC_ENABLED=true
+      - DD_APPSEC_RASP_ENABLED=true
+      - DD_IAST_ENABLED=true
+      - DD_DBM_PROPAGATION_MODE=full
+      - DD_TRACE_SAMPLE_RATE=1.0
+    labels:
+      com.datadoghq.tags.service: "job-service"
+      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/api/health', timeout=3)"]
       interval: 5s
@@ -55,6 +94,21 @@ services:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
       - DD_SERVICE=insurance-service
       - DD_ENV=demo
+      - DD_VERSION=0.1.0
+      - DD_AGENT_HOST=datadog-agent
+      - DD_TRACE_AGENT_PORT=8126
+      - DD_TRACE_ENABLED=true
+      - DD_LOGS_INJECTION=true
+      - DD_PROFILING_ENABLED=true
+      - DD_APPSEC_ENABLED=true
+      - DD_APPSEC_RASP_ENABLED=true
+      - DD_IAST_ENABLED=true
+      - DD_DBM_PROPAGATION_MODE=full
+      - DD_TRACE_SAMPLE_RATE=1.0
+    labels:
+      com.datadoghq.tags.service: "insurance-service"
+      com.datadoghq.tags.env: "demo"
+      com.datadoghq.tags.version: "0.1.0"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/api/health', timeout=3)"]
       interval: 5s
@@ -68,10 +122,20 @@ services:
   db:
     image: postgres:16-alpine
     container_name: shigoto-db
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=all
+      -c track_activity_query_size=4096
+      -c track_io_timing=on
+      -c max_connections=100
     environment:
       - POSTGRES_USER=demo
       - POSTGRES_PASSWORD=demo
       - POSTGRES_DB=demo
+    labels:
+      com.datadoghq.tags.service: "postgres"
+      com.datadoghq.tags.env: "demo"
     volumes:
       - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
@@ -79,4 +143,75 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------
+  # Datadog Agent — single container running:
+  #   * Infra/host metrics
+  #   * Process agent
+  #   * Logs (docker container_collect_all)
+  #   * APM trace receiver :8126
+  #   * NPM / Cloud Network Monitoring (system-probe)
+  #   * Cloud Security (CSPM + CWS + SBOM/Container image scanning)
+  #   * DBM via postgres.d/conf.yaml (mounted below)
+  # ----------------------------------------------------------------
+  datadog-agent:
+    image: gcr.io/datadoghq/agent:7
+    container_name: datadog-agent
+    pid: host
+    cgroup: host
+    privileged: true
+    security_opt:
+      - apparmor:unconfined
+    cap_add:
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - SYS_PTRACE
+      - NET_ADMIN
+      - NET_BROADCAST
+      - NET_RAW
+      - IPC_LOCK
+      - CHOWN
+      - AUDIT_CONTROL
+      - AUDIT_READ
+    environment:
+      - DD_API_KEY=${DD_API_KEY}
+      - DD_SITE=datadoghq.com
+      - DD_HOSTNAME=hello-works-ec2
+      - DD_TAGS=env:demo team:bryant customer:hello-works app:shigoto-link
+      - DD_ENV=demo
+      # Autodiscovery via docker labels
+      - DD_CONTAINER_EXCLUDE=name:datadog-agent
+      - DD_CONTAINER_EXCLUDE_LOGS=name:datadog-agent
+      # Process agent
+      - DD_PROCESS_AGENT_ENABLED=true
+      - DD_PROCESS_AGENT_PROCESS_COLLECTION_ENABLED=true
+      # Logs
+      - DD_LOGS_ENABLED=true
+      - DD_LOGS_CONFIG_CONTAINER_COLLECT_ALL=true
+      # APM
+      - DD_APM_ENABLED=true
+      - DD_APM_NON_LOCAL_TRAFFIC=true
+      - DD_APM_RECEIVER_SOCKET=/var/run/datadog/apm.socket
+      # Cloud Network Monitoring (NPM)
+      - DD_SYSTEM_PROBE_NETWORK_ENABLED=true
+      # Cloud Security Enterprise:
+      #   CSPM (compliance), CWS (runtime), SBOM + container image scanning
+      - DD_COMPLIANCE_CONFIG_ENABLED=true
+      - DD_RUNTIME_SECURITY_CONFIG_ENABLED=true
+      - DD_RUNTIME_SECURITY_CONFIG_REMOTE_CONFIGURATION_ENABLED=true
+      - DD_SBOM_ENABLED=true
+      - DD_SBOM_CONTAINER_IMAGE_ENABLED=true
+      - DD_CONTAINER_IMAGE_ENABLED=true
+      # Remote configuration (enables ASM-powered blocking rules etc.)
+      - DD_REMOTE_CONFIGURATION_ENABLED=true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /proc/:/host/proc/:ro
+      - /sys/fs/cgroup/:/host/sys/fs/cgroup:ro
+      - /etc/passwd:/etc/passwd:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /sys/kernel/debug:/sys/kernel/debug
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./datadog/conf.d/postgres.d:/etc/datadog-agent/conf.d/postgres.d:ro
     restart: unless-stopped

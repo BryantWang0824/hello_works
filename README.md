@@ -49,6 +49,22 @@ open http://localhost:8080/
 - `backend/insurance-service/` — 雇用保険 受給状況照会
 - `db/` — Postgres 16 + `init.sql` seed
 
-## Next step (out of scope here)
+## Datadog integration
 
-Wire Datadog Agent + APM (`ddtrace`) + RUM into this stack.
+Live.
+
+| Capability | How it's wired |
+|------------|----------------|
+| Infra / Process / Logs / NPM / Cloud Security Enterprise (CSPM + CWS + SBOM) | `datadog-agent` container in compose, `privileged: true`, `pid: host`, system-probe enabled |
+| APM | Python services run via `ddtrace-run uvicorn ...`, `DD_AGENT_HOST=datadog-agent` |
+| ASM (App & API Protection) + RASP | `DD_APPSEC_ENABLED=true`, `DD_APPSEC_RASP_ENABLED=true` on all Python services |
+| Code Security (IAST) | `DD_IAST_ENABLED=true` on all Python services |
+| DBM | postgres with `pg_stat_statements` preload; dedicated `datadog` user in `init.sql`; `datadog/conf.d/postgres.d/conf.yaml` mounted into agent |
+
+Set `DD_API_KEY` in `.env` (gitignored) before running:
+```
+echo 'DD_API_KEY=xxxxxxxxxxxx' > .env
+docker compose up --build -d
+```
+
+RUM is not yet wired — next step.
