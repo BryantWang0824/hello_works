@@ -580,3 +580,16 @@ $$
 LANGUAGE 'plpgsql'
 RETURNS NULL ON NULL INPUT
 SECURITY DEFINER;
+
+-- ===========================================================
+-- Users (会員管理) — populated by user-service /register
+-- ===========================================================
+CREATE TABLE IF NOT EXISTS users (
+    id            SERIAL PRIMARY KEY,
+    username      TEXT NOT NULL UNIQUE,
+    email         TEXT,
+    password_hash TEXT NOT NULL,
+    full_name     TEXT,
+    created_at    TIMESTAMP DEFAULT NOW()
+);
+GRANT SELECT ON users TO datadog;

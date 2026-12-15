@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request, Response
 
 JOB_SERVICE_URL = os.environ.get("JOB_SERVICE_URL", "http://job-service:8001")
 INSURANCE_SERVICE_URL = os.environ.get("INSURANCE_SERVICE_URL", "http://insurance-service:8002")
+USER_SERVICE_URL = os.environ.get("USER_SERVICE_URL", "http://user-service:8003")
 
 app = FastAPI(title="Shigoto-Link Gateway")
 
@@ -64,6 +65,8 @@ def _route(path: str) -> str | None:
         return JOB_SERVICE_URL
     if path.startswith("insurance") or path == "insurance":
         return INSURANCE_SERVICE_URL
+    if path.startswith("users") or path == "users":
+        return USER_SERVICE_URL
     return None
 
 
