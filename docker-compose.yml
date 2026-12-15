@@ -20,7 +20,11 @@ services:
     restart: unless-stopped
 
   gateway:
-    build: ./backend/gateway
+    build:
+      context: ./backend/gateway
+      args:
+        DD_GIT_COMMIT_SHA: ${DD_GIT_COMMIT_SHA:-}
+        DD_GIT_REPOSITORY_URL: ${DD_GIT_REPOSITORY_URL:-github.com/BryantWang0824/hello_works}
     container_name: shigoto-gateway
     environment:
       - JOB_SERVICE_URL=http://job-service:8001
@@ -55,7 +59,11 @@ services:
     restart: unless-stopped
 
   job-service:
-    build: ./backend/job-service
+    build:
+      context: ./backend/job-service
+      args:
+        DD_GIT_COMMIT_SHA: ${DD_GIT_COMMIT_SHA:-}
+        DD_GIT_REPOSITORY_URL: ${DD_GIT_REPOSITORY_URL:-github.com/BryantWang0824/hello_works}
     container_name: shigoto-job-service
     environment:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
@@ -88,7 +96,11 @@ services:
     restart: unless-stopped
 
   insurance-service:
-    build: ./backend/insurance-service
+    build:
+      context: ./backend/insurance-service
+      args:
+        DD_GIT_COMMIT_SHA: ${DD_GIT_COMMIT_SHA:-}
+        DD_GIT_REPOSITORY_URL: ${DD_GIT_REPOSITORY_URL:-github.com/BryantWang0824/hello_works}
     container_name: shigoto-insurance-service
     environment:
       - DATABASE_URL=postgresql://demo:demo@db:5432/demo
