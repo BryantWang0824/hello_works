@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/js/rum.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ログイン｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span id="utility-right"></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/insurance.html">雇用保険照会</a>
+      <a href="/register.html">会員登録</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <section class="block" style="max-width:480px;margin:40px auto;">
+    <h2 class="section-title">ログイン</h2>
+    <form id="login-form" style="display:grid;gap:12px;margin-top:16px;">
+      <div>
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">ユーザー名</label>
+        <input name="username" required autofocus style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">パスワード</label>
+        <input name="password" type="password" required style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+      </div>
+      <button type="submit" class="btn btn-primary">ログイン</button>
+    </form>
+    <div id="login-result" style="margin-top:14px;"></div>
+    <div style="margin-top:16px;font-size:13px;color:var(--muted);text-align:center;">
+      アカウントをお持ちでない方は <a href="/register.html">こちらから会員登録</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  // Already logged in? go home.
+  if (ShigotoLink.getSession()) { location.href = '/'; }
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const result = document.getElementById('login-result');
+    result.innerHTML = '<div><span class="spinner"></span> 認証中…</div>';
+    try {
+      const r = await fetch('/api/users/login', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ username: fd.get('username'), password: fd.get('password') })
+      });
+      const d = await r.json();
+      if (!r.ok) {
+        result.innerHTML = `<div class="notice-error">${d.detail || 'ログインに失敗しました。'}</div>`;
+        return;
+      }
+      ShigotoLink.setSession(d);
+      result.innerHTML = `<div class="notice-ok">ログインしました。トップページへ移動します…</div>`;
+      setTimeout(() => { location.href = '/'; }, 800);
+    } catch (err) {
+      result.innerHTML = '<div class="notice-error">通信エラーが発生しました。</div>';
+    }
+  });
+</script>
+</body>
+</html>

@@ -37,6 +37,51 @@ window.ShigotoLink = (function () {
       if (href === p || (p === '/' && href === '/index.html')) a.classList.add('active');
     });
   }
+  // ---- Session (demo-only; stored in localStorage) ----
+  const SESSION_KEY = 'shigoto_link_session_v1';
+  function getSession() {
+    try { return JSON.parse(localStorage.getItem(SESSION_KEY)); }
+    catch (e) { return null; }
+  }
+  function setSession(user) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    try {
+      if (window.DD_RUM && user && user.user_id) {
+        window.DD_RUM.setUser({
+          id: String(user.user_id),
+          name: user.full_name || user.username,
+          email: user.email || undefined,
+        });
+      }
+    } catch (e) {}
+  }
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+    try { if (window.DD_RUM) window.DD_RUM.clearUser(); } catch (e) {}
+  }
+  function renderAuthArea() {
+    const target = document.getElementById('utility-right');
+    if (!target) return;
+    const s = getSession();
+    if (s) {
+      const name = s.full_name || s.username;
+      target.innerHTML = `
+        <span style="margin-right:12px;">👤 ${name} 様</span>
+        <a href="#" id="logout-link">ログアウト</a>
+      `;
+      const link = document.getElementById('logout-link');
+      if (link) link.addEventListener('click', (e) => {
+        e.preventDefault(); clearSession(); location.href = '/';
+      });
+    } else {
+      target.innerHTML = `
+        <a href="#">English</a>
+        <a href="/register.html">会員登録</a>
+        <a href="/login.html">ログイン</a>
+      `;
+    }
+  }
+
   return {
     getFavorites,
     saveFavorites,
@@ -44,9 +89,16 @@ window.ShigotoLink = (function () {
     toggleFavorite,
     formatYen,
     highlightNav,
+    getSession,
+    setSession,
+    clearSession,
+    renderAuthArea,
   };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {
-  if (window.ShigotoLink) window.ShigotoLink.highlightNav();
+  if (window.ShigotoLink) {
+    window.ShigotoLink.highlightNav();
+    window.ShigotoLink.renderAuthArea();
+  }
 });
