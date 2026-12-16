@@ -581,6 +581,8 @@ LANGUAGE 'plpgsql'
 RETURNS NULL ON NULL INPUT
 SECURITY DEFINER;
 
+GRANT EXECUTE ON FUNCTION datadog.explain_statement(TEXT) TO datadog;
+
 -- ===========================================================
 -- Users (会員管理) — populated by user-service /register
 -- ===========================================================

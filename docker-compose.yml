@@ -189,7 +189,8 @@ services:
       com.datadoghq.tags.env: "hellowork"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./db/10-extensions-postgres-db.sh:/docker-entrypoint-initdb.d/10-extensions-postgres-db.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
       interval: 5s
