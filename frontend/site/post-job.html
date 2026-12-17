@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/js/rum.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>求人掲載｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span id="utility-right"></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/applications.html">応募履歴</a>
+      <a href="/post-job.html">求人掲載</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <section class="block" id="gate" style="display:none;">
+    <div class="notice-info">求人を掲載するにはログインが必要です。 <a href="/login.html">ログインページへ</a></div>
+  </section>
+
+  <section class="block" id="form-wrap" style="max-width:720px;margin:20px auto;">
+    <h2 class="section-title">新規求人の掲載</h2>
+    <p style="color:var(--muted);font-size:13px;">
+      求人情報を入力して掲載してください。掲載後は応募者数を「掲載中の求人」セクションで確認できます。
+    </p>
+    <form id="post-form" style="display:grid;gap:12px;margin-top:16px;">
+      <div>
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">職種タイトル <span style="color:var(--danger);">*</span></label>
+        <input name="title" required placeholder="例: フロントエンドエンジニア" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">既存の会社から選ぶ</label>
+          <select name="company_id" id="company-select" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+            <option value="">-- 選択してください --</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">または新しい会社名を入力</label>
+          <input name="new_company_name" placeholder="新規会社名" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">勤務地 <span style="color:var(--danger);">*</span></label>
+          <select name="location" required style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+            <option>東京都</option><option>神奈川県</option><option>大阪府</option>
+            <option>愛知県</option><option>福岡県</option><option>北海道</option>
+            <option>宮城県</option><option>沖縄県</option>
+          </select>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">雇用形態</label>
+          <select name="employment_type" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+            <option>正社員</option>
+            <option>契約社員</option>
+            <option>パート・アルバイト</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">想定年収（下限／円）</label>
+          <input name="salary_min" type="number" placeholder="4000000" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">想定年収（上限／円）</label>
+          <input name="salary_max" type="number" placeholder="6000000" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;">
+        </div>
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">仕事内容</label>
+        <textarea name="description" rows="4" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;" placeholder="業務内容を記載してください。"></textarea>
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;color:var(--muted);margin-bottom:4px;">応募要件</label>
+        <textarea name="requirements" rows="3" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:4px;" placeholder="必要なスキル・経験など"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">掲載する</button>
+    </form>
+    <div id="result" style="margin-top:14px;"></div>
+  </section>
+
+  <section class="block" id="my-jobs-wrap" style="margin-top:20px;">
+    <h2 class="section-title">掲載中の求人</h2>
+    <div id="my-jobs"><div style="padding:16px;color:var(--muted);">読み込み中…</div></div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  const session = ShigotoLink.getSession();
+  if (!session) {
+    document.getElementById('gate').style.display = '';
+    document.getElementById('form-wrap').style.display = 'none';
+    document.getElementById('my-jobs-wrap').style.display = 'none';
+  } else {
+    // populate company dropdown
+    fetch('/api/companies').then(r => r.json()).then(d => {
+      const sel = document.getElementById('company-select');
+      d.companies.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    });
+
+    document.getElementById('post-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const result = document.getElementById('result');
+      result.innerHTML = '<div><span class="spinner"></span> 送信中…</div>';
+      const payload = {
+        user_id: session.user_id,
+        title: fd.get('title'),
+        company_id: fd.get('company_id') ? parseInt(fd.get('company_id'), 10) : null,
+        new_company_name: fd.get('new_company_name') || null,
+        location: fd.get('location'),
+        employment_type: fd.get('employment_type'),
+        salary_min: fd.get('salary_min') ? parseInt(fd.get('salary_min'), 10) : null,
+        salary_max: fd.get('salary_max') ? parseInt(fd.get('salary_max'), 10) : null,
+        description: fd.get('description') || null,
+        requirements: fd.get('requirements') || null,
+      };
+      try {
+        const r = await fetch('/api/jobs', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          result.innerHTML = `<div class="notice-error">掲載に失敗しました：${d.detail || 'エラー'}</div>`;
+          return;
+        }
+        result.innerHTML = `<div class="notice-ok">${d.message} 求人ID: <a href="/job.html?id=${d.job_id}">${d.job_id}</a></div>`;
+        e.target.reset();
+        loadMine();
+      } catch (err) {
+        result.innerHTML = '<div class="notice-error">通信エラー</div>';
+      }
+    });
+
+    async function loadMine() {
+      try {
+        const r = await fetch('/api/users/' + session.user_id + '/posted-jobs');
+        const d = await r.json();
+        const target = document.getElementById('my-jobs');
+        if (!d.jobs || d.jobs.length === 0) {
+          target.innerHTML = '<div class="notice-info">まだ掲載した求人はありません。</div>';
+          return;
+        }
+        target.innerHTML = '';
+        d.jobs.forEach(j => {
+          const div = document.createElement('div');
+          div.className = 'job-card';
+          div.innerHTML = `
+            <div class="title"><a href="/job.html?id=${j.id}">${j.title}</a></div>
+            <div class="company">${j.company_name}</div>
+            <div class="meta">
+              <span class="badge">${j.employment_type}</span>
+              <span>📍 ${j.location}</span>
+              <span class="sep">｜</span>
+              <span class="salary">${ShigotoLink.formatYen(j.salary_min)}〜${j.salary_max ? ShigotoLink.formatYen(j.salary_max) : ''}</span>
+              <span class="sep">｜</span>
+              <span>👥 応募 ${j.application_count} 件</span>
+            </div>
+          `;
+          target.appendChild(div);
+        });
+      } catch (e) {}
+    }
+    loadMine();
+  }
+</script>
+</body>
+</html>

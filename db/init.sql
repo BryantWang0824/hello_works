@@ -595,3 +595,17 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TIMESTAMP DEFAULT NOW()
 );
 GRANT SELECT ON users TO datadog;
+
+-- ===========================================================
+-- Applications (応募履歴) & employer-posted jobs
+-- ===========================================================
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS posted_by_user_id INT REFERENCES users(id);
+
+CREATE TABLE IF NOT EXISTS applications (
+    id          SERIAL PRIMARY KEY,
+    user_id     INT NOT NULL REFERENCES users(id),
+    job_id      INT NOT NULL REFERENCES jobs(id),
+    applied_at  TIMESTAMP DEFAULT NOW(),
+    UNIQUE (user_id, job_id)
+);
+GRANT SELECT ON applications TO datadog;

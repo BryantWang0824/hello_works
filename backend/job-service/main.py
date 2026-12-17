@@ -18,6 +18,7 @@ import time
 
 import psycopg
 from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://demo:demo@db:5432/demo")
 
@@ -202,7 +203,187 @@ def job_detail(job_id: int):
     }
 
 
+class ApplyRequest(BaseModel):
+    user_id: int
+
+
 @app.post("/api/jobs/{job_id}/apply")
-def apply(job_id: int):
-    logger.info("application submitted", extra={"extra_fields": {"job_id": job_id}})
-    return {"status": "received", "message": f"求人 #{job_id} へのご応募を受け付けました。担当者より3営業日以内にご連絡いたします。"}
+def apply(job_id: int, req: ApplyRequest):
+    # Persist the application so the user can review it later.
+    try:
+        with get_connection() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO applications (user_id, job_id)
+                     VALUES (%s, %s)
+                  RETURNING id, applied_at
+                """,
+                (req.user_id, job_id),
+            )
+            row = cur.fetchone()
+            conn.commit()
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(status_code=409, detail="この求人には既に応募済みです。")
+    except psycopg.errors.ForeignKeyViolation as e:
+        raise HTTPException(status_code=400, detail=f"user_id または job_id が存在しません: {e}")
+
+    logger.info(
+        "application submitted",
+        extra={"extra_fields": {"job_id": job_id, "user_id": req.user_id, "application_id": row[0]}},
+    )
+    return {
+        "application_id": row[0],
+        "applied_at": str(row[1]),
+        "message": f"求人 #{job_id} へのご応募を受け付けました。担当者より3営業日以内にご連絡いたします。",
+    }
+
+
+@app.get("/api/users/{user_id}/applications")
+def my_applications(user_id: int):
+    """Return the given user's application history, newest first."""
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT a.id, a.applied_at,
+                   j.id, j.title, j.location, j.employment_type,
+                   j.salary_min, j.salary_max,
+                   c.name
+              FROM applications a
+              JOIN jobs j      ON j.id = a.job_id
+              JOIN companies c ON c.id = j.company_id
+             WHERE a.user_id = %s
+             ORDER BY a.applied_at DESC
+            """,
+            (user_id,),
+        )
+        rows = cur.fetchall()
+    return {
+        "applications": [
+            {
+                "application_id": r[0], "applied_at": str(r[1]),
+                "job_id": r[2], "title": r[3], "location": r[4],
+                "employment_type": r[5],
+                "salary_min": r[6], "salary_max": r[7],
+                "company_name": r[8],
+            }
+            for r in rows
+        ]
+    }
+
+
+# ===========================================================
+# Employer flow: list companies + post a new job
+# ===========================================================
+
+
+class PostJobRequest(BaseModel):
+    user_id: int
+    title: str
+    company_id: int | None = None
+    new_company_name: str | None = None  # if provided, create the company
+    new_company_address: str | None = None
+    location: str
+    employment_type: str = "正社員"
+    salary_min: int | None = None
+    salary_max: int | None = None
+    description: str | None = None
+    requirements: str | None = None
+
+
+@app.get("/api/companies")
+def list_companies():
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute("SELECT id, name, address FROM companies ORDER BY name")
+        rows = cur.fetchall()
+    return {"companies": [{"id": r[0], "name": r[1], "address": r[2]} for r in rows]}
+
+
+@app.post("/api/jobs")
+def post_job(req: PostJobRequest):
+    if not req.title:
+        raise HTTPException(status_code=400, detail="タイトルは必須です。")
+    if not req.company_id and not req.new_company_name:
+        raise HTTPException(status_code=400, detail="会社を選択するか、新しい会社名を入力してください。")
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            # Resolve company: create one on the fly if the user typed a new name
+            company_id = req.company_id
+            if not company_id:
+                cur.execute(
+                    "SELECT COALESCE(MAX(id), 0) + 1 FROM companies"
+                )
+                next_cid = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO companies (id, name, address, employee_count) "
+                    "VALUES (%s, %s, %s, %s) RETURNING id",
+                    (next_cid, req.new_company_name, req.new_company_address or "—", 1),
+                )
+                company_id = cur.fetchone()[0]
+
+            # jobs.id is not a SERIAL in this seed; pick next
+            cur.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM jobs")
+            new_job_id = cur.fetchone()[0]
+
+            cur.execute(
+                """
+                INSERT INTO jobs
+                    (id, company_id, title, location, employment_type,
+                     salary_min, salary_max, description, requirements,
+                     work_hours, holidays, benefits, is_new, posted_by_user_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,
+                        %s, %s, %s, TRUE, %s)
+                RETURNING id
+                """,
+                (
+                    new_job_id, company_id, req.title, req.location, req.employment_type,
+                    req.salary_min, req.salary_max,
+                    req.description or "採用担当までお問い合わせください。",
+                    req.requirements or "経験不問。",
+                    "09:00〜18:00", "土日祝、年末年始", "雇用・労災・健康・厚生年金",
+                    req.user_id,
+                ),
+            )
+            jid = cur.fetchone()[0]
+        conn.commit()
+
+    logger.info(
+        "job posted",
+        extra={"extra_fields": {"job_id": jid, "company_id": company_id, "posted_by": req.user_id}},
+    )
+    return {"job_id": jid, "company_id": company_id, "message": "求人の掲載が完了しました。"}
+
+
+@app.get("/api/users/{user_id}/posted-jobs")
+def my_posted_jobs(user_id: int):
+    with get_connection() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT j.id, j.title, j.location, j.employment_type,
+                   j.salary_min, j.salary_max, j.posted_at, c.name,
+                   COALESCE(app_counts.cnt, 0) AS application_count
+              FROM jobs j
+              JOIN companies c ON c.id = j.company_id
+              LEFT JOIN (
+                  SELECT job_id, COUNT(*) AS cnt
+                    FROM applications
+                   GROUP BY job_id
+              ) app_counts ON app_counts.job_id = j.id
+             WHERE j.posted_by_user_id = %s
+             ORDER BY j.posted_at DESC
+            """,
+            (user_id,),
+        )
+        rows = cur.fetchall()
+    return {
+        "jobs": [
+            {
+                "id": r[0], "title": r[1], "location": r[2],
+                "employment_type": r[3],
+                "salary_min": r[4], "salary_max": r[5],
+                "posted_at": str(r[6]), "company_name": r[7],
+                "application_count": r[8],
+            }
+            for r in rows
+        ]
+    }

@@ -20,6 +20,8 @@
       <a href="/">ホーム</a>
       <a href="/search.html">求人検索</a>
       <a href="/favorites.html">お気に入り</a>
+      <a href="/applications.html">応募履歴</a>
+      <a href="/post-job.html">求人掲載</a>
       <a href="/insurance.html">雇用保険照会</a>
       <a href="/register.html">会員登録</a>
     </nav>
@@ -87,12 +89,26 @@
         </div>
       `;
       document.getElementById('apply-btn').addEventListener('click', async () => {
+        const session = ShigotoLink.getSession();
+        if (!session) {
+          alert('応募にはログインが必要です。ログインページへ移動します。');
+          location.href = '/login.html';
+          return;
+        }
         const btn = document.getElementById('apply-btn');
         btn.disabled = true; btn.textContent = '送信中…';
         try {
-          const r = await fetch('/api/jobs/' + j.id + '/apply', {method:'POST'});
+          const r = await fetch('/api/jobs/' + j.id + '/apply', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ user_id: session.user_id }),
+          });
           const d = await r.json();
-          alert(d.message || '応募を受け付けました。');
+          if (!r.ok) {
+            alert('応募に失敗しました：' + (d.detail || 'エラー'));
+          } else {
+            alert(d.message + '\n\n応募履歴ページで確認できます。');
+          }
         } catch (e) { alert('送信に失敗しました'); }
         btn.disabled = false; btn.textContent = 'この求人に応募する';
       });

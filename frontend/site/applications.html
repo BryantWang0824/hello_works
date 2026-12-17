@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script src="/js/rum.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>応募履歴｜しごとリンク</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="utility-bar"><div class="container"><span>文字サイズ 標準</span><span id="utility-right"></span></div></div>
+<header class="site-header">
+  <div class="container">
+    <a href="/" class="logo">
+      <div class="logo-mark">SL</div>
+      <div class="logo-text"><div class="brand">しごとリンク</div><div class="tagline">Shigoto-Link</div></div>
+    </a>
+    <nav>
+      <a href="/">ホーム</a>
+      <a href="/search.html">求人検索</a>
+      <a href="/favorites.html">お気に入り</a>
+      <a href="/applications.html">応募履歴</a>
+      <a href="/post-job.html">求人掲載</a>
+      <a href="/insurance.html">雇用保険照会</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container" style="padding-top:20px;">
+  <section class="block">
+    <h2 class="section-title">応募履歴</h2>
+    <div id="body"><div style="padding:24px;text-align:center;"><span class="spinner"></span> 読み込み中…</div></div>
+  </section>
+</main>
+
+<footer class="site-footer"><div class="container"><div>しごとリンク（デモ環境）</div><div><a href="#">サイトマップ</a></div></div></footer>
+
+<script src="/js/common.js"></script>
+<script>
+  async function load() {
+    const body = document.getElementById('body');
+    const session = ShigotoLink.getSession();
+    if (!session) {
+      body.innerHTML = '<div class="notice-info">応募履歴を見るにはログインが必要です。 <a href="/login.html">ログインページへ</a></div>';
+      return;
+    }
+    try {
+      const r = await fetch('/api/users/' + session.user_id + '/applications');
+      const d = await r.json();
+      if (!d.applications || d.applications.length === 0) {
+        body.innerHTML = '<div class="notice-info">まだ応募履歴はありません。 <a href="/search.html">求人を探す</a></div>';
+        return;
+      }
+      body.innerHTML = '';
+      d.applications.forEach(a => {
+        const div = document.createElement('div');
+        div.className = 'job-card';
+        div.innerHTML = `
+          <div class="title"><a href="/job.html?id=${a.job_id}">${a.title}</a></div>
+          <div class="company">${a.company_name}</div>
+          <div class="meta">
+            <span class="badge">${a.employment_type}</span>
+            <span>📍 ${a.location}</span>
+            <span class="sep">｜</span>
+            <span class="salary">${ShigotoLink.formatYen(a.salary_min)}〜${a.salary_max ? ShigotoLink.formatYen(a.salary_max) : ''}</span>
+            <span class="sep">｜</span>
+            <span>応募日: ${a.applied_at.substring(0, 16)}</span>
+          </div>
+        `;
+        body.appendChild(div);
+      });
+    } catch (e) {
+      body.innerHTML = '<div class="notice-error">読み込みに失敗しました。</div>';
+    }
+  }
+  load();
+</script>
+</body>
+</html>
