@@ -238,7 +238,7 @@ def apply(job_id: int, req: ApplyRequest):
     }
 
 
-@app.get("/api/users/{user_id}/applications")
+@app.get("/api/applications")
 def my_applications(user_id: int):
     """Return the given user's application history, newest first."""
     with get_connection() as conn, conn.cursor() as cur:
@@ -354,7 +354,7 @@ def post_job(req: PostJobRequest):
     return {"job_id": jid, "company_id": company_id, "message": "求人の掲載が完了しました。"}
 
 
-@app.get("/api/users/{user_id}/posted-jobs")
+@app.get("/api/posted-jobs")
 def my_posted_jobs(user_id: int):
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(

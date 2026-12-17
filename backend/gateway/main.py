@@ -63,6 +63,12 @@ logger.propagate = False
 def _route(path: str) -> str | None:
     if path.startswith("jobs") or path == "jobs":
         return JOB_SERVICE_URL
+    if path.startswith("applications") or path == "applications":
+        return JOB_SERVICE_URL
+    if path.startswith("companies") or path == "companies":
+        return JOB_SERVICE_URL
+    if path.startswith("posted-jobs") or path == "posted-jobs":
+        return JOB_SERVICE_URL
     if path.startswith("insurance") or path == "insurance":
         return INSURANCE_SERVICE_URL
     if path.startswith("users") or path == "users":

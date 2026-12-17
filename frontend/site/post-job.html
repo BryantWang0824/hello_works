@@ -160,7 +160,7 @@
 
     async function loadMine() {
       try {
-        const r = await fetch('/api/users/' + session.user_id + '/posted-jobs');
+        const r = await fetch('/api/posted-jobs?user_id=' + session.user_id);
         const d = await r.json();
         const target = document.getElementById('my-jobs');
         if (!d.jobs || d.jobs.length === 0) {

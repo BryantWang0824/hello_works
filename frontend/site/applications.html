@@ -46,7 +46,7 @@
       return;
     }
     try {
-      const r = await fetch('/api/users/' + session.user_id + '/applications');
+      const r = await fetch('/api/applications?user_id=' + session.user_id);
       const d = await r.json();
       if (!d.applications || d.applications.length === 0) {
         body.innerHTML = '<div class="notice-info">まだ応募履歴はありません。 <a href="/search.html">求人を探す</a></div>';
