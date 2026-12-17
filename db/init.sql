@@ -609,3 +609,13 @@ CREATE TABLE IF NOT EXISTS applications (
     UNIQUE (user_id, job_id)
 );
 GRANT SELECT ON applications TO datadog;
+
+-- ===========================================================
+-- Demo: boost job 42 (the NULL-bomb) so it shows at the TOP of
+-- the homepage's 新着求人 feed, making the error scenario reachable
+-- through natural UI clicks (not URL editing).
+-- ===========================================================
+UPDATE jobs
+   SET is_new    = TRUE,
+       posted_at = NOW() + INTERVAL '1 day'
+ WHERE id = 42;
