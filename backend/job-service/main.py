@@ -115,6 +115,12 @@ def search(
     limit: int = Query(120, ge=1, le=200),
 ):
     started = time.monotonic()
+    logger.info(
+        "job search started",
+        extra={"extra_fields": {
+            "q": q, "location": location, "employment_type": employment_type, "limit": limit,
+        }},
+    )
     with get_connection() as conn:
         with conn.cursor() as cur:
             sql = "SELECT id, title, company_id, location, employment_type, salary_min, salary_max, is_new FROM jobs WHERE 1=1"
@@ -132,6 +138,10 @@ def search(
             params.append(limit)
             cur.execute(sql, params)
             rows = cur.fetchall()
+        logger.info(
+            "job search fetched base rows",
+            extra={"extra_fields": {"row_count": len(rows)}},
+        )
 
         # N+1: one lookup per job for company info (should be a JOIN).
         jobs = []
@@ -165,6 +175,12 @@ def search(
 # without checking for None, causing a TypeError that bubbles up as 500.
 @app.get("/api/jobs/{job_id}")
 def job_detail(job_id: int):
+    # Business-flow logs (NO error logging below — the stack ends up in
+    # APM only, so logs alone can't explain the 500; APM must fill the gap).
+    logger.info(
+        "job detail requested",
+        extra={"extra_fields": {"job_id": job_id}},
+    )
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """
@@ -180,16 +196,28 @@ def job_detail(job_id: int):
         row = cur.fetchone()
 
     if row is None:
+        logger.info("job detail not found", extra={"extra_fields": {"job_id": job_id}})
         raise HTTPException(status_code=404, detail="job not found")
 
     (jid, title, loc, emp, smin, smax, desc, reqs, hours, holidays,
      benefits, is_new, cname, caddr, csize) = row
 
+    logger.info(
+        "job detail row fetched, computing salary projection",
+        extra={"extra_fields": {
+            "job_id": jid, "title": title, "company": cname,
+            # Intentionally NOT logging smin raw value — it's the hidden cause.
+        }},
+    )
+
     # BUG (deliberate): assumes salary_min is always populated. One seeded
     # row (id=42) has salary_min = NULL => TypeError here => 500.
+    # The next line crashes. We deliberately DO NOT wrap this in try/except
+    # or log the error — Datadog Logs will show the "computing projection"
+    # line then silence; only APM has the stack. That's the demo point.
     annual_projection = smin * 12 if smin < 100_000 else smin
     logger.info(
-        "job detail",
+        "job detail projection computed",
         extra={"extra_fields": {"job_id": jid, "annual_projection": annual_projection}},
     )
 
@@ -209,6 +237,10 @@ class ApplyRequest(BaseModel):
 
 @app.post("/api/jobs/{job_id}/apply")
 def apply(job_id: int, req: ApplyRequest):
+    logger.info(
+        "application received",
+        extra={"extra_fields": {"job_id": job_id, "user_id": req.user_id}},
+    )
     # Persist the application so the user can review it later.
     try:
         with get_connection() as conn, conn.cursor() as cur:
@@ -300,6 +332,14 @@ def list_companies():
 
 @app.post("/api/jobs")
 def post_job(req: PostJobRequest):
+    logger.info(
+        "job posting attempt",
+        extra={"extra_fields": {
+            "user_id": req.user_id, "title": req.title,
+            "company_id": req.company_id, "new_company": req.new_company_name,
+            "location": req.location, "employment_type": req.employment_type,
+        }},
+    )
     if not req.title:
         raise HTTPException(status_code=400, detail="タイトルは必須です。")
     if not req.company_id and not req.new_company_name:

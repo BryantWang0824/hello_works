@@ -65,6 +65,10 @@ def health():
 
 @app.get("/api/insurance/status")
 def status(employee_id: str):
+    logger.info(
+        "insurance status requested",
+        extra={"extra_fields": {"employee_id": employee_id}},
+    )
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(
             """

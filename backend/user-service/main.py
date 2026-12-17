@@ -83,6 +83,10 @@ def health():
 
 @app.post("/api/users/register")
 def register(req: RegisterRequest):
+    logger.info(
+        "registration attempt",
+        extra={"extra_fields": {"username": req.username, "has_email": bool(req.email)}},
+    )
     # Loose validation only (demo).
     if not req.username or not req.password:
         raise HTTPException(status_code=400, detail="ユーザー名とパスワードは必須です。")
@@ -119,6 +123,10 @@ def register(req: RegisterRequest):
 
 @app.post("/api/users/login")
 def login(req: LoginRequest):
+    logger.info(
+        "login attempt",
+        extra={"extra_fields": {"username": req.username}},
+    )
     pw_hash = _hash(req.password)
     with get_connection() as conn, conn.cursor() as cur:
         cur.execute(

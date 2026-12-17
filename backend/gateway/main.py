@@ -97,6 +97,13 @@ async def proxy(path: str, request: Request):
             headers={"content-type": "application/json"},
         )
 
+    logger.info(
+        "routing request",
+        extra={"extra_fields": {
+            "http.method": request.method, "http.path": f"/api/{path}",
+            "upstream": upstream, "request_id": request_id,
+        }},
+    )
     body = await request.body()
     fwd_headers = {
         k: v for k, v in request.headers.items() if k.lower() not in ("host", "content-length")
