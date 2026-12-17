@@ -7,7 +7,7 @@
   };
   d = o.createElement(u); d.async = 1; d.src = n;
   n = o.getElementsByTagName(u)[0]; n.parentNode.insertBefore(d, n);
-})(window, document, 'script', 'https://www.datadoghq-browser-agent.com/us1/v6/datadog-rum.js', 'DD_RUM');
+})(window, document, 'script', 'https://www.datadoghq-browser-agent.com/us1/v5/datadog-rum.js', 'DD_RUM');
 
 window.DD_RUM.onReady(function () {
   window.DD_RUM.init({
