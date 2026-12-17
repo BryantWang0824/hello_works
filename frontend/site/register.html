@@ -104,7 +104,13 @@
       });
       const d = await r.json();
       if (!r.ok) {
-        result.innerHTML = `<div class="notice-error">登録に失敗しました：${d.detail || 'エラーが発生しました'}</div>`;
+        let msg;
+        if (Array.isArray(d.detail)) {
+          msg = d.detail.map(e => `${(e.loc || []).slice(-1)[0] || ''}: ${e.msg}`).join('; ');
+        } else {
+          msg = d.detail || 'エラーが発生しました';
+        }
+        result.innerHTML = `<div class="notice-error">登録に失敗しました（HTTP ${r.status}）：${msg}</div>`;
         return;
       }
       result.innerHTML = `<div class="notice-ok"><strong>登録完了</strong><br>${d.message || ''}<br>ユーザーID: ${d.user_id}</div>`;

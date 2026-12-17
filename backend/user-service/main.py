@@ -66,7 +66,7 @@ def _hash(pw: str) -> str:
 
 class RegisterRequest(BaseModel):
     username: str
-    email: str
+    email: str | None = None
     password: str
     full_name: str | None = None
 
