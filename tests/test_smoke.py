@@ -7,7 +7,6 @@ import os
 import time
 
 import httpx
-import pytest
 
 BASE = os.environ.get("BASE_URL", "http://localhost:8080").rstrip("/")
 
@@ -51,7 +50,12 @@ def test_api_search_is_slow_and_returns_120():
     assert duration >= 1.0  # expected to be ~2.5s
 
 
-@pytest.mark.xfail(strict=True, reason="seeded NULL-dereference scenario — expected 500")
-def test_api_job_42_is_known_broken():
+def test_api_job_detail_null_salary_min_ok():
+    # Regression for IR-63: job 42 is seeded with salary_min = NULL, which
+    # used to raise TypeError in job_detail and return 500.
     r = httpx.get(f"{BASE}/api/jobs/42", timeout=10)
     assert r.status_code == 200
+    data = r.json()
+    assert data["id"] == 42
+    assert data["salary_min"] is None
+    assert data["company_name"]

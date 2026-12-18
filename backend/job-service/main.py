@@ -3,9 +3,9 @@
 架構図対応: 「ハローワークインターネットサービス」+「職業紹介」業務。
 
 Two of the three seeded observability scenarios live here:
-  * DB-access error: GET /api/jobs/42  (row 42 has NULL salary_min column
-    that normal code never checks for; detail() dereferences it ->
-    TypeError -> 500).
+  * DB-access error: GET /api/jobs/42  (row 42 has NULL salary_min column;
+    detail() used to dereference it -> TypeError -> 500. Fixed for IR-63:
+    a NULL salary_min is now handled and the endpoint returns 200).
   * N+1-shaped slow request: GET /api/jobs/search  (per-row companies
     lookup instead of a join).
 """
@@ -170,9 +170,19 @@ def search(
 
 
 # --- [SEEDED SCENARIO: DB-driven error] ---------------------------------
-# Job id = 42 is seeded with salary_min = NULL. The query succeeds but
-# the Python code below computes an annual projection from salary_min
-# without checking for None, causing a TypeError that bubbles up as 500.
+# Job id = 42 is seeded with salary_min = NULL. The annual projection
+# below used to be computed without a None check, raising TypeError and
+# returning 500 (incident IR-63). salary_min is now treated as optional.
+def _annual_projection(salary_min: int | None) -> int | None:
+    """Project an annual salary; monthly figures (< 100,000) are x12.
+
+    Returns None when salary_min is not set (the column is nullable).
+    """
+    if salary_min is None:
+        return None
+    return salary_min * 12 if salary_min < 100_000 else salary_min
+
+
 @app.get("/api/jobs/{job_id}")
 def job_detail(job_id: int):
     # Business-flow logs (NO error logging below — the stack ends up in
@@ -210,12 +220,10 @@ def job_detail(job_id: int):
         }},
     )
 
-    # BUG (deliberate): assumes salary_min is always populated. One seeded
-    # row (id=42) has salary_min = NULL => TypeError here => 500.
-    # The next line crashes. We deliberately DO NOT wrap this in try/except
-    # or log the error — Datadog Logs will show the "computing projection"
-    # line then silence; only APM has the stack. That's the demo point.
-    annual_projection = smin * 12 if smin < 100_000 else smin
+    # salary_min is nullable (e.g. seeded job id=42, or jobs posted without a
+    # salary). Comparing None with an int raises TypeError and used to turn
+    # the whole detail request into a 500, so skip the projection instead.
+    annual_projection = _annual_projection(smin)
     logger.info(
         "job detail projection computed",
         extra={"extra_fields": {"job_id": jid, "annual_projection": annual_projection}},

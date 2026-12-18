@@ -145,5 +145,5 @@ pip install -r tests/requirements.txt
 BASE_URL=http://localhost:8080 pytest tests/ -v
 ```
 
-6 smoke tests including 1 `xfail` that asserts job/42 is still seeded broken.
+6 smoke tests, including a regression test that job/42 (NULL `salary_min`) returns 200.
 JUnit output is uploaded to Datadog Test Visibility in CI.
